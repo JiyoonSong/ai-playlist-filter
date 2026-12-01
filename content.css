@@ -1,0 +1,30 @@
+.aid-card { position: relative; }
+.aid-hidden { display: none !important; }
+.aid-dim { opacity: 0.35; }
+
+.aid-badge {
+  position: absolute; top: 6px; left: 6px; z-index: 50;
+  background: #d93025; color: #fff; font: 700 11px/1 sans-serif;
+  padding: 4px 6px; border-radius: 4px; pointer-events: none;
+}
+.aid-badge.aid-blocked { background: #7b1fa2; }
+
+.aid-btn {
+  position: absolute; top: 6px; right: 6px; z-index: 50;
+  background: rgba(0,0,0,.75); color: #fff; font: 600 11px/1 sans-serif;
+  padding: 5px 7px; border: 0; border-radius: 4px; cursor: pointer;
+  opacity: 0; transition: opacity .15s;
+}
+.aid-card:hover .aid-btn { opacity: 1; }
+.aid-btn:hover { background: #000; }
+
+#aid-banner {
+  margin: 8px 0; padding: 10px 12px; border-radius: 8px;
+  background: #fdecea; color: #b3261e; font: 500 13px/1.5 sans-serif;
+  border: 1px solid #f5c2be;
+}
+html[dark] #aid-banner { background: #3b1e1c; color: #ffb4ab; border-color: #6b2f2a; }
+#aid-banner button {
+  margin-left: 8px; padding: 3px 8px; border-radius: 4px; cursor: pointer;
+  border: 1px solid currentColor; background: transparent; color: inherit; font: inherit;
+}

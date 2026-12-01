@@ -1,0 +1,304 @@
+(() => {
+  const DEFAULTS = { enabled: true, mode: 'badge', sensitivity: 'normal', blocked: [], allowed: [] };
+  let settings = { ...DEFAULTS };
+  let version = 0;
+
+  // 화면 문구: 브라우저 언어가 한국어면 한국어, 아니면 영어
+  const KO = /^ko/i.test(navigator.language || document.documentElement.lang || '');
+  const L = KO
+    ? { suspect: 'AI 의심', blocked: 'AI 차단 채널', notAi: 'AI 아님', markAi: 'AI 채널로 표시' }
+    : { suspect: 'Possible AI', blocked: 'Blocked AI channel', notAi: 'Not AI', markAi: 'Mark as AI channel' };
+
+  // ---- 감지 규칙 -------------------------------------------------------
+  const STRONG = new RegExp([
+    // AI 음악·이미지·영상 생성 앱/모델 이름
+    '\\bsuno(?![a-z])', '\\budio\\b', '\\bmureka', '\\briffusion', 'producer\\.ai', '\\bfuzz\\s*ai', '\\bsoundraw', '\\baiva\\b', '\\bboomy\\b',
+    '\\bbeatoven', '\\bmubert', '\\bloudly\\b', '\\bsoundful\\b', 'stable[\\s\\-]*audio', 'musicgen', 'musiclm', '\\blyria\\b', 'musicfx',
+    'elevenlabs', 'eleven\\s*labs', '\\bmusicfy', '\\bwondera', '\\btuney\\b', '\\becrett', '\\bamper\\s*music', 'openai\\s*jukebox',
+    'midjourney', 'dall[\\s\\-]*e\\b', 'stable[\\s\\-]*diffusion', 'leonardo[\\s.]*ai', '\\bsora\\b', '\\bkling\\b', '\\bveo\\s*[23]?\\b',
+    'runway\\s*(ml|gen)', 'chat\\s*gpt', '\\bgpt[\\s\\-]*[345o]', '\\bcopilot\\b.{0,10}\\bai\\b', 'nano\\s*banana', 'higgsfield',
+    '수노', '유디오', '뮤레카', '무레카', '미드저니', '챗\\s*gpt', '지피티', '에이바\\s*ai', '일레븐랩스',
+    // AI 자체를 언급
+    'ai[\\s\\-_]*(generated|music|song|songs|cover|covers|made|created|playlist|vocal|vocals|voice|singer|artist|lyrics|beat|image|images|art|video|animation|composed|produced|assisted|powered|tool|tools|enhanced|edited|remaster\\w*|upscal\\w*)',
+    '(generated|made|created|composed|produced|written|helped|assisted|powered|enhanced|edited|designed|animated|arranged|mastered|sung|voiced|done|built|crafted|curated)\\s+(by|with|using|via|through|from|thanks\\s+to|help\\s+of)\\s+(an?\\s+|the\\s+|some\\s+)?(ai|a\\.i\\.|artificial\\s+intelligence|machine\\s+learning|neural)',
+    '(help|helped|helping|assist|assisted|aid|aided)\\s+(of|from|by)\\s+(an?\\s+)?(ai|artificial)', 'ai\\s+(helped|assisted|generated|created|made|composed|produced|wrote)',
+    '(used|using|uses|use|with|via|utiliz\\w+|leverag\\w+|employ\\w+)\\s+(an?\\s+|the\\s+|some\\s+)?(ai|artificial\\s+intelligence)\\b',
+    'artificial\\s+intelligence', 'inspired\\s+by\\s+ai', 'a\\.i\\.\\s*(generated|music|made)', 'text[\\s\\-]*to[\\s\\-]*(music|speech|image|video)', 'voice\\s+clon\\w+', 'synthetic\\s+(voice|vocals|media|music)',
+    // 한국어 표현
+    '인공지능', '생성형', '생성\\s*ai', 'ai\\s*(음악|노래|커버|플레이리스트|플리|작곡|가수|보컬|목소리|음원|이미지|그림|영상|작품|아티스트|뮤직)',
+    '(음악|노래|커버|플레이리스트|플리|작곡|곡|이미지|그림|영상|사진).{0,6}ai\\b',
+    'ai\\s*(로|를|으로|와|의)\\s*(만|제작|생성|작곡|작업|작성|편집|보정|활용|사용|이용|도움|힘)',
+    'ai\\s*(사용|활용|이용|제작|생성|작곡|작업|작성|편집|보정|도움|기반|도구|툴|프로그램|서비스|앱)', 'ai\\s*(가|이)\\s*(만|부르|작곡|썼|생성)',
+    'ai\\s*같', 'ai\\s*맞', '(생성|제작|작곡|작업|편집|도움)[^.\\n]{0,8}ai\\b'
+  ].join('|'), 'i');
+
+  // "AI 안 썼음" 선언 — 있으면 AI 의심에서 제외
+  const NEG = new RegExp([
+    '\\b(no|not|non|without|zero|never|anti)[\\s\\-_]*(ai|suno|udio)\\b',
+    'ai[\\s\\-_]*free', 'free\\s+of\\s+ai', '100%\\s*human',
+    '(not|isn.t|wasn.t)\\s+(made|generated|created|composed)\\s+(by|with|using)\\s+ai',
+    '(sick|tired|fed\\s+up|done|over|escape|away)\\s+(of|with|from)\\s+(the\\s+)?(ai|suno|udio)\\b', 'anti[\\s\\-]*ai',
+    'ai[^.\\n]{0,12}(싫|지겹|지겨|질린|지긋|말고|대신)', '(싫|지겨|지겹|질린|지긋)[^.\\n]{0,12}ai\\b',
+    '(banned?|forbidden|prohibited|against|reject(ed)?|stop|bye)[^.\\n]{0,25}\\bai\\b',
+    '\\bai\\b[^.\\n]{0,40}(banned?|forbidden|prohibited|not\\s+allowed|isn.t\\s+allowed|never|rejected|not\\s+welcome)',
+    'ai[^.\\n]{0,20}(금지|불가|반대|거부|사절|배제|제외|퇴출|없는|없이|안\\s*나옵|안\\s*씁|안\\s*써)',
+    '(금지|반대|거부|사절|배제|제외|퇴출)[^.\\n]{0,15}ai\\b',
+    '노[\\s\\-_]*ai','ai\\s*(없|미사용|안\\s*썼|안\\s*씀|사용\\s*안|사용하지|아님|아닙니다|아니에요)',
+    'ai[^.\\n]{0,6}(사용|활용|이용|제작|생성|작곡)\\s*(하지|안|않|없|X\\b)'
+  ].join('|'), 'i');
+  // "직접 작곡" 같은 약한 선언: 같은 글에 AI 사용 표현이 없을 때만 "AI 아님"으로 인정
+  // (예: "직접 작곡 + 편곡 + AI를 이용해서 제작"은 AI 사용으로 본다)
+  const NEG_HARD = NEG;
+  const NEG_SOFT = new RegExp([
+    'human[\\s\\-]*(made|created|composed|played|sung|written)', '사람이\\s*(직접\\s*)?(만든|작곡|연주|부른|녹음)',
+    '직접\\s*(만든|작곡|연주|녹음|부른)'
+  ].join('|'), 'i');
+  const NEG_ALL = { test: (t) => NEG_HARD.test(t) || (NEG_SOFT.test(t) && !STRONG.test(t)) };
+
+  // 텍스트에서 AI 언급 문장 조각을 뽑는다
+  const STRONG_G = new RegExp(STRONG.source, 'gi');
+  function snippets(text, max = 4) {
+    const out = []; if (!text) return out;
+    STRONG_G.lastIndex = 0;
+    let m;
+    while ((m = STRONG_G.exec(text)) && out.length < max) {
+      const s = Math.max(0, m.index - 25), e = Math.min(text.length, m.index + m[0].length + 35);
+      const ctx = text.slice(s, e).replace(/\s+/g, ' ').trim();
+      if (NEG_ALL.test(ctx)) continue; // "no AI" 같은 부정 문장은 제외
+      out.push(ctx);
+      if (m[0].length === 0) STRONG_G.lastIndex++;
+    }
+    return out;
+  }
+  const WEAK = /(^|[^a-z0-9])ai([^a-z0-9]|$)/i;
+  const SYNTH_LABEL = /altered or synthetic content|synthetic content|변경되었거나 합성된 콘텐츠|합성 콘텐츠|AI로 생성/i;
+
+  function evaluate(title, channel, channelKey, description) {
+    const reasons = [];
+    let score = 0;
+    if (settings.allowed.includes(channelKey)) return { score: 0, reasons, blocked: false, allowed: true };
+    if (settings.blocked.includes(channelKey)) {
+      return { score: 99, reasons: ['내가 차단 목록에 넣은 채널'], blocked: true };
+    }
+    if (NEG_ALL.test(title) || NEG_ALL.test(channel) || (description && NEG_ALL.test(description))) {
+      return { score: 0, reasons: ['AI 미사용 표기 있음'], blocked: false, allowed: true };
+    }
+    const cs = chanStats(channelKey);
+    if (cs.ai >= 2) { score += 3; reasons.push(`이 채널의 영상 ${cs.ai}개에서 AI 사용 표기`); }
+    else if (cs.ai === 1) { score += 1; reasons.push('이 채널의 다른 영상에서 AI 사용 표기'); }
+    if (STRONG.test(title)) { score += 3; reasons.push('제목에 AI 제작 표기'); }
+    else if (WEAK.test(title)) { score += 1; reasons.push('제목에 "AI" 단어'); }
+    if (STRONG.test(channel)) { score += 3; reasons.push('채널명에 AI 제작 표기'); }
+    else if (WEAK.test(channel)) { score += 1; reasons.push('채널명에 "AI" 단어'); }
+    if (description) {
+      if (STRONG.test(description)) { score += 3; reasons.push('설명란에 AI 제작 표기'); }
+      if (SYNTH_LABEL.test(description)) { score += 3; reasons.push('유튜브 "합성 콘텐츠" 표시'); }
+    }
+    return { score, reasons, blocked: false };
+  }
+
+  function isFlagged(r) {
+    if (r.allowed) return false;
+    return r.score >= (settings.sensitivity === 'high' ? 1 : 2);
+  }
+
+  // ---- 설정 ---------------------------------------------------------------
+  function save(patch) { return chrome.storage.local.set(patch); }
+  function toggleChannel(key, flagged) {
+    const blocked = new Set(settings.blocked);
+    const allowed = new Set(settings.allowed);
+    if (flagged) { blocked.delete(key); allowed.add(key); }
+    else { allowed.delete(key); blocked.add(key); }
+    save({ blocked: [...blocked], allowed: [...allowed] });
+  }
+
+  // ---- 카드(목록) 처리 ------------------------------------------------
+  const CARD_SEL = [
+    'ytd-rich-item-renderer', 'ytd-video-renderer', 'ytd-compact-video-renderer',
+    'ytd-grid-video-renderer', 'ytd-playlist-renderer', 'ytd-compact-playlist-renderer',
+    'yt-lockup-view-model'
+  ].join(',');
+
+  function readCard(card) {
+    const titleEl = card.querySelector('#video-title, .yt-lockup-metadata-view-model-wiz__title, h3');
+    const title = (titleEl?.getAttribute('title') || titleEl?.textContent || '').trim();
+    const link = card.querySelector('a[href^="/@"], a[href^="/channel/"]');
+    let channel = (card.querySelector('ytd-channel-name a, #channel-name a, ytd-channel-name #text') ||
+      card.querySelector('.yt-content-metadata-view-model-wiz__metadata-text'))?.textContent?.trim() || '';
+    const key = link ? decodeURIComponent(new URL(link.href).pathname.split('/').slice(0, 2).join('/')) : channel;
+    let vid = '';
+    const va = card.querySelector('a[href*="/watch?v="]');
+    if (va) { try { vid = new URL(va.href).searchParams.get('v') || ''; } catch (e) {} }
+    return { title, channel, key, vid };
+  }
+
+  // ---- 채널 단위 기록: 영상별로 "AI 표기 있었나" 판정을 쌓아 채널을 평가 ----------
+  const verdicts = {}; // vid -> [channelKey, aiMentioned(0/1), humanDeclared(0/1)]
+  let saveTimer = null;
+  function recordVerdict(vid, key, text) {
+    if (!vid || !key || !text) return;
+    const neg = NEG_ALL.test(text);
+    const ai = !neg && (snippets(text, 1).length > 0 || SYNTH_LABEL.test(text));
+    const prev = verdicts[vid];
+    if (prev && prev[0] === key && prev[1] === +ai && prev[2] === +neg) return;
+    verdicts[vid] = [key, +ai, +neg];
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const ids = Object.keys(verdicts);
+      if (ids.length > 4000) ids.slice(0, ids.length - 4000).forEach(i => delete verdicts[i]);
+      save({ verdicts });
+    }, 1500);
+  }
+  function chanStats(key) {
+    let ai = 0, neg = 0;
+    for (const v of Object.values(verdicts)) if (v[0] === key) { ai += v[1]; neg += v[2]; }
+    return { ai, neg };
+  }
+
+  // ---- 설명란 가져오기 (목록에서도 설명란을 보기 위해) ---------------------
+  const descCache = new Map();
+  const queued = new Set();
+  const queue = [];
+  let running = 0;
+  function queueFetch(vid, key) {
+    if (descCache.has(vid) || queued.has(vid)) return;
+    queued.add(vid); queue.push([vid, key]); pump();
+  }
+  function pump() {
+    while (running < 2 && queue.length) {
+      const [vid, ckey] = queue.shift(); running++;
+      fetch(`/watch?v=${encodeURIComponent(vid)}`, { credentials: 'same-origin' })
+        .then(r => r.text())
+        .then(html => {
+          let d = '';
+          const m = html.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/);
+          if (m) { try { d = JSON.parse('"' + m[1] + '"'); } catch (e) { d = m[1]; } }
+          if (SYNTH_LABEL.test(html.slice(html.indexOf('ytInitialData') >>> 0))) d += ' 변경되었거나 합성된 콘텐츠';
+          descCache.set(vid, d);
+          recordVerdict(vid, ckey, d);
+        })
+        .catch(() => descCache.set(vid, ''))
+        .finally(() => { running--; scheduleScan(); pump(); });
+    }
+  }
+
+  function clearCard(card) {
+    card.classList.remove('aid-hidden', 'aid-dim');
+    card.querySelectorAll(':scope > .aid-badge, :scope > .aid-btn').forEach(e => e.remove());
+  }
+
+  function processCard(card) {
+    if (card.tagName === 'YT-LOCKUP-VIEW-MODEL' && card.closest('ytd-rich-item-renderer')) return;
+    const { title, channel, key, vid } = readCard(card);
+    if (!title) return; // 아직 렌더링 전
+    if (settings.enabled && vid) queueFetch(vid, key);
+    card.dataset.aidV = String(version);
+    card.dataset.aidKey = `${title}|${key}|${vid && descCache.has(vid)}`;
+    clearCard(card);
+    card.classList.add('aid-card');
+    if (!settings.enabled) return;
+
+    const r = evaluate(title, channel, key, (vid && descCache.get(vid)) || '');
+    const flagged = isFlagged(r);
+
+    if (flagged) {
+      if (settings.mode === 'hide') { card.classList.add('aid-hidden'); return; }
+      if (settings.mode === 'dim') card.classList.add('aid-dim');
+      const badge = document.createElement('span');
+      badge.className = 'aid-badge' + (r.blocked ? ' aid-blocked' : '');
+      badge.textContent = r.blocked ? L.blocked : L.suspect;
+      badge.title = r.reasons.join('\n');
+      card.appendChild(badge);
+    }
+    if (key) {
+      const btn = document.createElement('button');
+      btn.className = 'aid-btn';
+      btn.textContent = flagged ? L.notAi : L.markAi;
+      btn.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation(); toggleChannel(key, flagged);
+      }, true);
+      card.appendChild(btn);
+    }
+  }
+
+  // ---- 시청 화면 ------------------------------------------------------
+  function processWatch() {
+    const old = document.getElementById('aid-banner');
+    if (location.pathname !== '/watch' || !settings.enabled) { old?.remove(); return; }
+    const meta = document.querySelector('ytd-watch-metadata');
+    if (!meta) return;
+    const title = meta.querySelector('h1')?.textContent?.trim() || '';
+    const link = meta.querySelector('ytd-video-owner-renderer a[href^="/@"], ytd-video-owner-renderer a[href^="/channel/"]');
+    const channel = meta.querySelector('ytd-channel-name a')?.textContent?.trim() || '';
+    const key = link ? decodeURIComponent(new URL(link.href).pathname.split('/').slice(0, 2).join('/')) : channel;
+    const desc = meta.querySelector('#description-inner, ytd-text-inline-expander')?.textContent || '';
+    recordVerdict(new URLSearchParams(location.search).get('v'), key, desc);
+    const r = evaluate(title, channel, key, desc);
+    const descSn = snippets(desc, 3);
+    // 댓글(고정 댓글 포함) 훑기 — 댓글은 스크롤하면 계속 로드되므로 매번 다시 본다
+    const comSn = [];
+    document.querySelectorAll('ytd-comment-thread-renderer #content-text, ytd-comment-view-model #content-text').forEach(el => {
+      if (comSn.length >= 5) return;
+      const s = snippets(el.textContent, 1)[0];
+      if (s) comSn.push(s);
+    });
+    if (comSn.length && !r.allowed) { r.score += 2; r.reasons.push(`댓글 ${comSn.length}건에서 AI 언급`); }
+    if (descSn.length) r.reasons.push('설명란에서 AI 언급');
+    const flagged = isFlagged(r);
+    const sig = `${key}|${title}|${flagged}|${r.reasons.join(',')}|${comSn.join('~')}`;
+    if (old && old.dataset.sig === sig) return;
+    old?.remove();
+    if (!flagged) return;
+
+    const banner = document.createElement('div');
+    banner.id = 'aid-banner';
+    banner.dataset.sig = sig;
+    banner.textContent = `⚠ AI로 만든 영상으로 의심됩니다 — ${r.reasons.join(' · ')}`;
+    const ev = [...descSn.map(s => `설명: "${s}"`), ...comSn.map(s => `댓글: "${s}"`)];
+    if (ev.length) {
+      const ul = document.createElement('ul');
+      ul.style.cssText = 'margin:6px 0 0 18px;padding:0;font-weight:400;font-size:12px';
+      ev.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+      banner.appendChild(ul);
+    }
+    const btn = document.createElement('button');
+    btn.textContent = L.notAi;
+    btn.onclick = () => toggleChannel(key, true);
+    banner.appendChild(btn);
+    meta.prepend(banner);
+  }
+
+  // ---- 스캔 -----------------------------------------------------------
+  let timer = null;
+  function scan() {
+    document.querySelectorAll(CARD_SEL).forEach(card => {
+      const { title, key, vid } = readCard(card);
+      if (card.dataset.aidV === String(version) && card.dataset.aidKey === `${title}|${key}|${vid && descCache.has(vid)}`) return;
+      processCard(card);
+    });
+    processWatch();
+  }
+  function scheduleScan() {
+    if (timer) return;
+    timer = setTimeout(() => { timer = null; scan(); }, 300);
+  }
+
+  async function init() {
+    const stored = await chrome.storage.local.get([...Object.keys(DEFAULTS), 'verdicts']);
+    Object.assign(verdicts, stored.verdicts || {});
+    delete stored.verdicts;
+    settings = { ...DEFAULTS, ...stored };
+    scan();
+    new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('yt-navigate-finish', scheduleScan);
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local') return;
+      if (Object.keys(changes).length === 1 && changes.verdicts) return; // 내가 저장한 기록 — 재스캔 불필요
+      for (const [k, v] of Object.entries(changes)) if (k !== 'verdicts') settings[k] = v.newValue ?? DEFAULTS[k];
+      version++;
+      document.getElementById('aid-banner')?.remove();
+      scan();
+    });
+  }
+  init();
+})();

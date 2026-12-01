@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<style>
+  body { width: 300px; font: 13px/1.5 sans-serif; margin: 12px; }
+  h1 { font-size: 15px; margin: 0 0 10px; }
+  label { display: block; margin: 8px 0 2px; font-weight: 600; }
+  select { width: 100%; padding: 4px; }
+  ul { list-style: none; padding: 0; margin: 4px 0; max-height: 140px; overflow: auto; }
+  li { display: flex; justify-content: space-between; padding: 2px 0; }
+  li button { border: 0; background: none; color: #d93025; cursor: pointer; }
+  .muted { color: #777; font-size: 12px; }
+</style></head>
+<body>
+  <h1>AI 플레이리스트 필터</h1>
+  <label><input type="checkbox" id="enabled"> 사용</label>
+  <label for="mode">AI 의심 영상 처리</label>
+  <select id="mode">
+    <option value="badge">배지만 표시</option>
+    <option value="dim">흐리게 + 배지</option>
+    <option value="hide">완전히 숨김</option>
+  </select>
+  <label for="sensitivity">민감도</label>
+  <select id="sensitivity">
+    <option value="normal">보통 (확실한 신호만)</option>
+    <option value="high">높음 ("AI" 단어만 있어도)</option>
+  </select>
+  <label>내가 차단한 채널 <span class="muted" id="count"></span></label>
+  <ul id="blocked"></ul>
+  <p class="muted">영상 위에 마우스를 올리면 나오는 버튼으로 채널을 표시/해제할 수 있어요.</p>
+  <script src="popup.js"></script>
+</body></html>
