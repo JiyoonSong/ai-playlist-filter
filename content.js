@@ -14,7 +14,7 @@
         rChanNameStrong: '채널명에 AI 제작 표기', rChanNameWeak: '채널명에 "AI" 단어',
         rDescStrong: '설명란에 AI 제작 표기', rSynth: '유튜브 "합성 콘텐츠" 표시',
         rLicense: '유료 상업 라이선스 언급 (AI 음악 도구에서 흔함)', rNotMusic: '음악 영상이 아님',
-        rList: (n) => `공개 AI 아티스트 목록에 있음: ${n}`,
+        rList: (n) => `공개 AI 아티스트 목록에 있음: ${n}`, rOfficial: '공식 영상 (VEVO / Official Video)',
         rComments: (n) => `댓글 ${n}건에서 AI 언급`, rDescMention: '설명란에서 AI 언급',
         banner: '⚠ AI로 만든 영상으로 의심됩니다', evDesc: '설명', evComment: '댓글'
       }
@@ -26,7 +26,7 @@
         rChanNameStrong: 'Channel name says AI', rChanNameWeak: 'Channel name contains "AI"',
         rDescStrong: 'Description says AI-made', rSynth: 'YouTube "synthetic content" label',
         rLicense: 'Mentions a paid commercial music licence (common with AI music tools)', rNotMusic: 'Not a music video',
-        rList: (n) => `Listed in the public AI-artist database: ${n}`,
+        rList: (n) => `Listed in the public AI-artist database: ${n}`, rOfficial: 'Official video (VEVO / Official Video)',
         rComments: (n) => `AI mentioned in ${n} comment${n > 1 ? 's' : ''}`, rDescMention: 'AI mentioned in description',
         banner: '⚠ This video looks AI-made', evDesc: 'Description', evComment: 'Comment'
       };
@@ -106,6 +106,9 @@
   // 음악이 아니라 AI "주제"를 다루는 영상 (AI 시대, AI 개발자, AI 뉴스, 강의 등)
   const TOPIC = /ai\s*(시대|개발자|엔지니어|강의|강좌|뉴스|코딩|트렌드|에이전트|활용법|사용법|입문|스타트업|투자|전망|규제|윤리|교육|인재|서비스|기획|혁명|거품)|(인공지능|생성형)\s*(시대|개발|강의|뉴스|활용|교육)|\bai\s+(era|age|developers?|engineers?|news|tutorials?|agents?|coding|startups?|trends?|course|ethics|regulation|bubble|revolution)\b|machine\s+learning|\bllms?\b|prompt\s+engineering|chat\s*gpt\s*(tutorial|사용법|활용)|바이브\s*코딩|vibe\s*coding/i;
   const PLAYLIST_WORD = /playlist|플레이리스트|플리|\bmix\b|\bbgm\b/i;
+  // 공식 영상: VEVO 채널, 유튜브 자동 생성 "아티스트 - Topic" 채널, 제목의 "Official Video / 공식 MV" 표기
+  const OFFICIAL_CHANNEL = /vevo\s*$|\s-\sTopic\s*$/i;
+  const OFFICIAL_TITLE = /\bofficial\s*(music\s*)?(video|mv|m\/v|audio|lyric\s*video|visualizer|clip|performance\s*video)\b|[\(\[]\s*official\s*[\)\]]|공식\s*(뮤직\s*비디오|mv|m\/v|영상)/i;
   // 유튜브가 업로더 신고를 바탕으로 붙이는 라벨 (한국어 "AI로 제작", 영어 "Made with AI" 등)
   const SYNTH_LABEL = /altered or synthetic|synthetic content|변경되었거나 합성된|합성 콘텐츠|AI로 생성|AI로 제작|Made with AI|AI[\s\-]*generated content/i;
 
@@ -136,12 +139,16 @@
     const known = vid && chanCache.get(vid);
     const hit = listMatch((known && known.id) || idFromKey, (vid && descCache.get(vid)) || description);
     if (hit) return { score: 5, reasons: [L.rList(hit)], blocked: false, listed: true };
+    // 공식 영상(VEVO, Official Video 등)은 제외. 단, 유튜브가 직접 붙인 AI 라벨이 있으면 예외
+    if ((OFFICIAL_CHANNEL.test(channel || '') || OFFICIAL_TITLE.test(title || '')) && !SYNTH_LABEL.test(description || '')) {
+      return { score: 0, reasons: [L.rOfficial], blocked: false, allowed: true };
+    }
     if (NEG_ALL.test(title) || NEG_ALL.test(channel) || (description && NEG_ALL.test(description))) {
       return { score: 0, reasons: [L.rHuman], blocked: false, allowed: true };
     }
     // 음악과 무관한 영상(AI 시대/AI 개발자 등)은 판정하지 않는다
     const all = `${title} ${channel} ${description || ''}`;
-    const musical = MUSIC.test(all) || MUSIC_AI.test(all);
+    const musical = MUSIC.test(all) || MUSIC_AI.test(all) || OFFICIAL_TITLE.test(title);
     const offTopic = TOPIC.test(title) && !MUSIC_AI.test(title) && !PLAYLIST_WORD.test(title);
     if (!musical || offTopic) return { score: 0, reasons: [L.rNotMusic], blocked: false, allowed: true };
     const cs = chanStats(channelKey);

@@ -22,6 +22,7 @@ Many "playlist" videos are made with AI music tools, but that's often only menti
 - **Watch page:** shows a warning banner that quotes the exact sentences from the description and comments that mention AI.
 - **Channel memory:** every description it reads is recorded as "mentions AI / doesn't". If several videos of one channel mention AI, the whole channel gets flagged.
 - **Music only:** videos with no sign of being music (e.g. "AI era, AI developers" talks, AI news, tutorials) are ignored, even though the word "AI" appears.
+- **Official videos are skipped:** VEVO channels, "- Topic" channels and titles like "Official Video" / "공식 MV" are not judged. Exceptions: YouTube's own AI label or a match in the public AI-artist list still flags them.
 - **Respects "No AI" claims:** phrases like `No AI`, `100% human`, `AI banned here`, `Sick of AI`, `AI 사용 안 함`, `AI 금지` are treated as a human-made declaration, not as AI use. A weak claim such as "I composed it myself" does not count if the same text also says AI was used.
 - **Wide coverage of wording:** names of AI music/image/video tools (Suno, Udio, Mureka, Riffusion, Soundraw, AIVA, Midjourney, ChatGPT, …) and phrases like *created by AI*, *helped by AI*, *AI-assisted*, *AI 사용*, *AI 활용*, *AI로 만든* in English and Korean.
 - **YouTube's own label:** picks up YouTube's "Made with AI" / "altered or synthetic content" disclosure when the uploader ticked it. This is the most reliable signal.
@@ -107,6 +108,7 @@ AI 음악 도구로 만든 "플레이리스트" 영상이 많은데, 그 사실�
 - **시청 화면:** 설명란과 댓글에서 AI를 언급한 **문장을 그대로 인용**해 경고 배너로 보여 줍니다.
 - **채널 기록:** 읽은 설명란마다 "AI 언급 있음/없음"을 기록합니다. 한 채널의 여러 영상에서 AI 언급이 나오면 그 채널 전체를 의심합니다.
 - **음악 영상만 대상:** 음악과 관련 없는 영상("AI 시대, AI 개발자" 강연, AI 뉴스, 강의 등)은 "AI"라는 단어가 있어도 판정하지 않습니다.
+- **공식 영상은 제외:** VEVO 채널, "- Topic" 채널, 제목에 "Official Video" / "공식 MV"가 있는 영상은 판정하지 않습니다. 예외: 유튜브가 직접 붙인 AI 라벨이 있거나 공개 AI 아티스트 목록에 있으면 그래도 표시합니다.
 - **"No AI" 선언 존중:** `No AI`, `100% human`, `AI 금지`, `Sick of AI`, `AI 사용 안 함` 같은 표현은 AI 사용이 아니라 사람이 만들었다는 선언으로 보고 제외합니다. "직접 작곡했다" 같은 약한 표현은, 같은 글에 AI를 썼다는 내용이 함께 있으면 인정하지 않습니다.
 - **폭넓은 표현 감지:** Suno, Udio, Mureka, Riffusion, Soundraw, AIVA, Midjourney, ChatGPT 등 AI 도구 이름과 *created by AI*, *helped by AI*, *AI 사용*, *AI 활용*, *AI로 만든* 같은 영어·한국어 표현을 찾습니다.
 - **유튜브 자체 라벨:** 업로더가 체크해서 유튜브가 붙이는 "AI로 제작" / "변경되었거나 합성된 콘텐츠" 표시를 읽습니다. 가장 믿을 만한 신호입니다.
