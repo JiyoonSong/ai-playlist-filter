@@ -1,5 +1,5 @@
 (() => {
-  const DEFAULTS = { enabled: true, mode: 'badge', sensitivity: 'normal', blocked: [], allowed: [] };
+  const DEFAULTS = { enabled: true, mode: 'dim', sensitivity: 'normal', scanLists: true, blocked: [], allowed: [] };
   let settings = { ...DEFAULTS };
   let version = 0;
 
@@ -43,7 +43,7 @@
     '(generated|made|created|composed|produced|written|helped|assisted|powered|enhanced|edited|designed|animated|arranged|mastered|sung|voiced|done|built|crafted|curated)\\s+(by|with|using|via|through|from|thanks\\s+to|help\\s+of)\\s+(an?\\s+|the\\s+|some\\s+)?(ai|a\\.i\\.|artificial\\s+intelligence|machine\\s+learning|neural)',
     '(help|helped|helping|assist|assisted|aid|aided)\\s+(of|from|by)\\s+(an?\\s+)?(ai|artificial)', 'ai\\s+(helped|assisted|generated|created|made|composed|produced|wrote)',
     '(used|using|uses|use|with|via|utiliz\\w+|leverag\\w+|employ\\w+)\\s+(an?\\s+|the\\s+|some\\s+)?(ai|artificial\\s+intelligence)\\b',
-    'artificial\\s+intelligence', 'inspired\\s+by\\s+ai', 'a\\.i\\.\\s*(generated|music|made)', 'text[\\s\\-]*to[\\s\\-]*(music|speech|image|video)', 'voice\\s+clon\\w+', 'synthetic\\s+(voice|vocals|media|music)',
+    'artificial\\s+intelligence', 'generative\\s+ai', '生成\\s*ai', 'inspired\\s+by\\s+ai', 'a\\.i\\.\\s*(generated|music|made)', 'text[\\s\\-]*to[\\s\\-]*(music|speech|image|video)', 'voice\\s+clon\\w+', 'synthetic\\s+(voice|vocals|media|music)',
     // 한국어 표현
     '인공지능', '생성형', '생성\\s*ai', 'ai\\s*(음악|노래|커버|플레이리스트|플리|작곡|가수|보컬|목소리|음원|이미지|그림|영상|작품|아티스트|뮤직)',
     '(음악|노래|커버|플레이리스트|플리|작곡|곡|이미지|그림|영상|사진).{0,6}ai\\b',
@@ -103,7 +103,8 @@
   // 음악이 아니라 AI "주제"를 다루는 영상 (AI 시대, AI 개발자, AI 뉴스, 강의 등)
   const TOPIC = /ai\s*(시대|개발자|엔지니어|강의|강좌|뉴스|코딩|트렌드|에이전트|활용법|사용법|입문|스타트업|투자|전망|규제|윤리|교육|인재|서비스|기획|혁명|거품)|(인공지능|생성형)\s*(시대|개발|강의|뉴스|활용|교육)|\bai\s+(era|age|developers?|engineers?|news|tutorials?|agents?|coding|startups?|trends?|course|ethics|regulation|bubble|revolution)\b|machine\s+learning|\bllms?\b|prompt\s+engineering|chat\s*gpt\s*(tutorial|사용법|활용)|바이브\s*코딩|vibe\s*coding/i;
   const PLAYLIST_WORD = /playlist|플레이리스트|플리|\bmix\b|\bbgm\b/i;
-  const SYNTH_LABEL = /altered or synthetic content|synthetic content|변경되었거나 합성된 콘텐츠|합성 콘텐츠|AI로 생성/i;
+  // 유튜브가 업로더 신고를 바탕으로 붙이는 라벨 (한국어 "AI로 제작", 영어 "Made with AI" 등)
+  const SYNTH_LABEL = /altered or synthetic|synthetic content|변경되었거나 합성된|합성 콘텐츠|AI로 생성|AI로 제작|Made with AI|AI[\s\-]*generated content/i;
 
   function evaluate(title, channel, channelKey, description) {
     const reasons = [];
@@ -195,6 +196,20 @@
 
   // ---- 설명란 가져오기 (목록에서도 설명란을 보기 위해) ---------------------
   const descCache = new Map();
+  const chanCache = new Map(); // vid -> { key, name }  (새 사이드바 카드는 채널 정보가 비어 있어 영상 페이지에서 복구)
+  let descSaveTimer = null;
+  function persistDescs() {
+    clearTimeout(descSaveTimer);
+    descSaveTimer = setTimeout(() => {
+      const entries = [...descCache.entries()].slice(-1200); // 최근 1200개만
+      const descs = {};
+      for (const [v, d] of entries) {
+        const c = chanCache.get(v) || {};
+        descs[v] = [d.slice(0, 2000), c.key || '', c.name || ''];
+      }
+      save({ descs });
+    }, 2500);
+  }
   const queued = new Set();
   const queue = [];
   let running = 0;
@@ -211,9 +226,17 @@
           let d = '';
           const m = html.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/);
           if (m) { try { d = JSON.parse('"' + m[1] + '"'); } catch (e) { d = m[1]; } }
-          if (SYNTH_LABEL.test(html.slice(html.indexOf('ytInitialData') >>> 0))) d += ' 변경되었거나 합성된 콘텐츠';
+          // 유튜브의 "AI로 제작 / Made with AI" 라벨 (라벨이 붙은 영상에만 bodyHeader가 존재)
+          const lm = html.match(/"bodyHeader":\{"content":"([^"]*)"/);
+          if (lm && /AI|synthetic|합성|altered|변경/i.test(lm[1])) d += ' ' + lm[1];
+          // 채널 정보 복구 (예: "ownerProfileUrl":"http://www.youtube.com/@handle")
+          const om = html.match(/"ownerProfileUrl":"https?:\/\/www\.youtube\.com\/(@[^"]+)"/);
+          const am = html.match(/"author":"([^"]*)"/);
+          const rkey = ckey || (om ? '/' + decodeURIComponent(om[1]) : '');
+          chanCache.set(vid, { key: rkey, name: am ? am[1] : '' });
           descCache.set(vid, d);
-          recordVerdict(vid, ckey, d);
+          recordVerdict(vid, rkey, d);
+          persistDescs();
         })
         .catch(() => descCache.set(vid, ''))
         .finally(() => { running--; scheduleScan(); pump(); });
@@ -227,16 +250,22 @@
 
   function processCard(card) {
     if (card.tagName === 'YT-LOCKUP-VIEW-MODEL' && card.closest('ytd-rich-item-renderer')) return;
-    const { title, channel, key, vid } = readCard(card);
+    const read = readCard(card);
+    const { title, vid } = read;
     if (!title) return; // 아직 렌더링 전
-    if (settings.enabled && vid) queueFetch(vid, key);
+    if (settings.enabled && settings.scanLists && vid) queueFetch(vid, read.key);
     card.dataset.aidV = String(version);
-    card.dataset.aidKey = `${title}|${key}|${vid && descCache.has(vid)}`;
+    card.dataset.aidKey = `${title}|${read.key}|${vid && descCache.has(vid)}`;
     clearCard(card);
     card.classList.add('aid-card');
     if (!settings.enabled) return;
 
-    const r = evaluate(title, channel, key, (vid && descCache.get(vid)) || '');
+    // 카드에 채널 정보가 없으면 영상 페이지에서 가져온 값으로 보충
+    const ci = (vid && chanCache.get(vid)) || {};
+    const key = read.key || ci.key || '';
+    const channel = read.channel || ci.name || '';
+    const desc = (vid && descCache.get(vid)) || '';
+    const r = evaluate(title, channel, key, desc);
     const flagged = isFlagged(r);
 
     if (flagged) {
@@ -245,7 +274,9 @@
       const badge = document.createElement('span');
       badge.className = 'aid-badge' + (r.blocked ? ' aid-blocked' : '');
       badge.textContent = r.blocked ? L.blocked : L.suspect;
-      badge.title = r.reasons.join('\n');
+      // 배지에 마우스를 올리면 판정 이유와 근거가 된 문장을 보여준다
+      const ex = [...snippets(title, 1), ...snippets(desc, 2)].map(s => `"${s}"`);
+      badge.title = [...r.reasons, ...ex].join('\n');
       card.appendChild(badge);
     }
     if (key) {
@@ -322,17 +353,19 @@
   }
 
   async function init() {
-    const stored = await chrome.storage.local.get([...Object.keys(DEFAULTS), 'verdicts']);
+    const stored = await chrome.storage.local.get([...Object.keys(DEFAULTS), 'verdicts', 'descs']);
     Object.assign(verdicts, stored.verdicts || {});
-    delete stored.verdicts;
+    for (const [v, [d, k, n]] of Object.entries(stored.descs || {})) { descCache.set(v, d); chanCache.set(v, { key: k, name: n }); recordVerdict(v, k, d); } // 규칙이 바뀌었을 수 있으니 판정 기록을 다시 계산
+    delete stored.verdicts; delete stored.descs;
     settings = { ...DEFAULTS, ...stored };
     scan();
     new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
     window.addEventListener('yt-navigate-finish', scheduleScan);
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
-      if (Object.keys(changes).length === 1 && changes.verdicts) return; // 내가 저장한 기록 — 재스캔 불필요
-      for (const [k, v] of Object.entries(changes)) if (k !== 'verdicts') settings[k] = v.newValue ?? DEFAULTS[k];
+      const keys = Object.keys(changes).filter(k => k !== 'verdicts' && k !== 'descs');
+      if (!keys.length) return; // 내가 저장한 기록(캐시) — 재스캔 불필요
+      for (const k of keys) settings[k] = changes[k].newValue ?? DEFAULTS[k];
       version++;
       document.getElementById('aid-banner')?.remove();
       scan();

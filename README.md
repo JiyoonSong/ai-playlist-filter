@@ -24,9 +24,11 @@ Many "playlist" videos are made with AI music tools, but that's often only menti
 - **Music only:** videos with no sign of being music (e.g. "AI era, AI developers" talks, AI news, tutorials) are ignored, even though the word "AI" appears.
 - **Respects "No AI" claims:** phrases like `No AI`, `100% human`, `AI banned here`, `Sick of AI`, `AI 사용 안 함`, `AI 금지` are treated as a human-made declaration, not as AI use. A weak claim such as "I composed it myself" does not count if the same text also says AI was used.
 - **Wide coverage of wording:** names of AI music/image/video tools (Suno, Udio, Mureka, Riffusion, Soundraw, AIVA, Midjourney, ChatGPT, …) and phrases like *created by AI*, *helped by AI*, *AI-assisted*, *AI 사용*, *AI 활용*, *AI로 만든* in English and Korean.
-- **YouTube's own label:** picks up the "altered or synthetic content" disclosure when the uploader ticked it.
+- **YouTube's own label:** picks up YouTube's "Made with AI" / "altered or synthetic content" disclosure when the uploader ticked it. This is the most reliable signal.
+- **Weak hints:** e.g. a description that mentions "a paid commercial licence" for the music (common wording for AI music tool subscribers).
+- **Ignores YouTube's own AI summary:** the "AI-generated video summary" box is not counted as the uploader using AI.
 - **You have the last word:** hover a video and click **Mark as AI channel** / **Not AI**. Choices are remembered.
-- **Settings (toolbar icon):** badge only / dim / hide completely, sensitivity, and your blocked-channel list.
+- **Settings (toolbar icon):** badge only / dim + badge (default) / hide completely, sensitivity, list scanning on/off, and your blocked-channel list.
 - **Language:** the interface (badge, banner, buttons, settings) is in Korean if your browser is set to Korean, otherwise in English.
 
 ## Install (developer mode)
@@ -55,7 +57,7 @@ Scoring is rule-based: regular expressions for AI mentions (strong) and negation
 
 - Nothing is sent anywhere. There is no analytics and no server.
 - Settings, your blocked/allowed channels and the per-video "mentions AI" records are stored locally with `chrome.storage.local`.
-- To read descriptions, the extension requests YouTube watch pages from your own browser, the same way YouTube itself does.
+- To read descriptions, the extension requests YouTube watch pages from your own browser, the same way YouTube itself does. Each page is about 1.5 MB, so this uses some data; you can turn it off in the settings ("Also read descriptions of videos in lists"). Descriptions are cached locally so each video is downloaded only once.
 
 ## Limitations
 
@@ -102,9 +104,11 @@ AI 음악 도구로 만든 "플레이리스트" 영상이 많은데, 그 사실�
 - **음악 영상만 대상:** 음악과 관련 없는 영상("AI 시대, AI 개발자" 강연, AI 뉴스, 강의 등)은 "AI"라는 단어가 있어도 판정하지 않습니다.
 - **"No AI" 선언 존중:** `No AI`, `100% human`, `AI 금지`, `Sick of AI`, `AI 사용 안 함` 같은 표현은 AI 사용이 아니라 사람이 만들었다는 선언으로 보고 제외합니다. "직접 작곡했다" 같은 약한 표현은, 같은 글에 AI를 썼다는 내용이 함께 있으면 인정하지 않습니다.
 - **폭넓은 표현 감지:** Suno, Udio, Mureka, Riffusion, Soundraw, AIVA, Midjourney, ChatGPT 등 AI 도구 이름과 *created by AI*, *helped by AI*, *AI 사용*, *AI 활용*, *AI로 만든* 같은 영어·한국어 표현을 찾습니다.
-- **유튜브 자체 표시:** 업로더가 "변경되었거나 합성된 콘텐츠"를 체크한 경우도 반영합니다.
+- **유튜브 자체 라벨:** 업로더가 체크해서 유튜브가 붙이는 "AI로 제작" / "변경되었거나 합성된 콘텐츠" 표시를 읽습니다. 가장 믿을 만한 신호입니다.
+- **약한 단서:** 음악에 "유료 상업 라이선스"가 있다는 설명처럼, AI 음악 도구 구독자가 흔히 쓰는 표현도 반영합니다.
+- **유튜브의 "AI 생성 동영상 요약" 제외:** 유튜브가 붙이는 AI 요약 상자는 업로더의 AI 사용으로 세지 않습니다.
 - **최종 판단은 사용자:** 영상에 마우스를 올리고 **AI 채널로 표시** / **AI 아님** 버튼을 누르면 기억해 둡니다.
-- **설정(툴바 아이콘):** 배지만 표시 / 흐리게 / 완전히 숨김, 민감도, 차단한 채널 목록.
+- **설정(툴바 아이콘):** 배지만 표시 / 흐리게 + 배지(기본) / 완전히 숨김, 민감도, 목록 검사 켜기/끄기, 차단한 채널 목록.
 - **언어:** 브라우저 언어가 한국어면 한국어로, 그 외에는 영어로 배지·배너·버튼·설정이 표시됩니다.
 
 ## 설치 (개발자 모드)
@@ -133,7 +137,7 @@ AI 음악 도구로 만든 "플레이리스트" 영상이 많은데, 그 사실�
 
 - 어디로도 데이터를 보내지 않습니다. 분석 도구도, 서버도 없습니다.
 - 설정, 차단/허용한 채널, 영상별 "AI 언급" 기록은 `chrome.storage.local`에 **내 브라우저 안에만** 저장됩니다.
-- 설명란을 읽기 위해, 사용자의 브라우저가 유튜브 영상 페이지를 요청합니다. 유튜브가 직접 하는 것과 같은 방식입니다.
+- 설명란을 읽기 위해, 사용자의 브라우저가 유튜브 영상 페이지를 요청합니다. 유튜브가 직접 하는 것과 같은 방식입니다. 페이지 하나가 약 1.5MB라 데이터를 쓰므로, 설정의 "목록의 영상 설명란도 확인"에서 끌 수 있습니다. 읽은 설명란은 내 브라우저에 저장해 두어 영상당 한 번만 받습니다.
 
 ## 한계
 

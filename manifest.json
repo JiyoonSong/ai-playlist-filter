@@ -3,6 +3,7 @@
   "name": "AI Playlist Filter",
   "version": "0.1.0",
   "description": "Labels or hides videos and playlists that look AI-made, by reading titles, descriptions and comments. / AI로 만든 것으로 의심되는 영상에 표시를 붙이거나 숨깁니다.",
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "permissions": ["storage"],
   "content_scripts": [
     {
