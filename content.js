@@ -13,7 +13,7 @@
         rTitleStrong: '제목에 AI 제작 표기', rTitleWeak: '제목에 "AI" 단어',
         rChanNameStrong: '채널명에 AI 제작 표기', rChanNameWeak: '채널명에 "AI" 단어',
         rDescStrong: '설명란에 AI 제작 표기', rSynth: '유튜브 "합성 콘텐츠" 표시',
-        rLicense: '유료 상업 라이선스 언급 (AI 음악 도구에서 흔함)',
+        rLicense: '유료 상업 라이선스 언급 (AI 음악 도구에서 흔함)', rNotMusic: '음악 영상이 아님',
         rComments: (n) => `댓글 ${n}건에서 AI 언급`, rDescMention: '설명란에서 AI 언급',
         banner: '⚠ AI로 만든 영상으로 의심됩니다', evDesc: '설명', evComment: '댓글'
       }
@@ -24,7 +24,7 @@
         rTitleStrong: 'Title says AI-made', rTitleWeak: 'Title contains "AI"',
         rChanNameStrong: 'Channel name says AI', rChanNameWeak: 'Channel name contains "AI"',
         rDescStrong: 'Description says AI-made', rSynth: 'YouTube "synthetic content" label',
-        rLicense: 'Mentions a paid commercial music licence (common with AI music tools)',
+        rLicense: 'Mentions a paid commercial music licence (common with AI music tools)', rNotMusic: 'Not a music video',
         rComments: (n) => `AI mentioned in ${n} comment${n > 1 ? 's' : ''}`, rDescMention: 'AI mentioned in description',
         banner: '⚠ This video looks AI-made', evDesc: 'Description', evComment: 'Comment'
       };
@@ -96,7 +96,14 @@
   const scrub = (t) => (t || '').replace(YT_AI, ' ');
   // 직접 "AI"라고 쓰지 않아도 AI 음악 도구(Suno/Udio 유료 플랜)에서 흔한 표현
   const IMPLICIT = /paid\s+(commercial\s+)?licen[cs]e|(music|songs?|tracks?)[^.\n]{0,40}commercial\s+licen[cs]e|commercial\s+licen[cs]e[^.\n]{0,40}(music|songs?|tracks?)|유료\s*(구독|플랜|라이선스|라이센스)/i;
-  const SYNTH_LABEL =/altered or synthetic content|synthetic content|변경되었거나 합성된 콘텐츠|합성 콘텐츠|AI로 생성/i;
+  // 음악 영상인지 판단: 음악 단서가 전혀 없으면 AI 판정 대상에서 제외 (예: "AI 개발자" 강연)
+  const MUSIC = /playlist|플레이리스트|플리|\bmusic\b|음악|노래|\bsongs?\b|\bmix\b|lo-?fi|로파이|\bbgm\b|\bost\b|\bjazz\b|재즈|\bbeats?\b|chill|\balbum\b|앨범|instrumental|연주곡|track\s*list|트랙\s*리스트|작곡|\bvocals?\b|보컬|\bremix\b|\bpop\b|발라드|hip[\s\-]?hop|힙합|\bedm\b|클래식|classical|\bpiano\b|피아노|k-?pop|city\s*pop|\bsoundtrack\b|\bsinger\b|가수|\bradio\b|\bconcert\b|콘서트|\bvinyl\b|\bgenre\b/i;
+  // AI 음악을 가리키는 표현(그 자체로 음악 맥락)
+  const MUSIC_AI = /suno|\budio\b|mureka|riffusion|soundraw|\baiva\b|\bboomy\b|beatoven|mubert|\bloudly\b|soundful|stable[\s\-]*audio|musicgen|musiclm|\blyria\b|musicfx|musicfy|wondera|text[\s\-]*to[\s\-]*music|ai[\s\-_]*(music|songs?|cover|vocals?|voice|singer|artist|lyrics|beat|음악|노래|커버|플리|작곡|가수|보컬|음원)|(음악|노래|작곡|플리).{0,6}ai\b/i;
+  // 음악이 아니라 AI "주제"를 다루는 영상 (AI 시대, AI 개발자, AI 뉴스, 강의 등)
+  const TOPIC = /ai\s*(시대|개발자|엔지니어|강의|강좌|뉴스|코딩|트렌드|에이전트|활용법|사용법|입문|스타트업|투자|전망|규제|윤리|교육|인재|서비스|기획|혁명|거품)|(인공지능|생성형)\s*(시대|개발|강의|뉴스|활용|교육)|\bai\s+(era|age|developers?|engineers?|news|tutorials?|agents?|coding|startups?|trends?|course|ethics|regulation|bubble|revolution)\b|machine\s+learning|\bllms?\b|prompt\s+engineering|chat\s*gpt\s*(tutorial|사용법|활용)|바이브\s*코딩|vibe\s*coding/i;
+  const PLAYLIST_WORD = /playlist|플레이리스트|플리|\bmix\b|\bbgm\b/i;
+  const SYNTH_LABEL = /altered or synthetic content|synthetic content|변경되었거나 합성된 콘텐츠|합성 콘텐츠|AI로 생성/i;
 
   function evaluate(title, channel, channelKey, description) {
     const reasons = [];
@@ -108,6 +115,11 @@
     if (NEG_ALL.test(title) || NEG_ALL.test(channel) || (description && NEG_ALL.test(description))) {
       return { score: 0, reasons: [L.rHuman], blocked: false, allowed: true };
     }
+    // 음악과 무관한 영상(AI 시대/AI 개발자 등)은 판정하지 않는다
+    const all = `${title} ${channel} ${description || ''}`;
+    const musical = MUSIC.test(all) || MUSIC_AI.test(all);
+    const offTopic = TOPIC.test(title) && !MUSIC_AI.test(title) && !PLAYLIST_WORD.test(title);
+    if (!musical || offTopic) return { score: 0, reasons: [L.rNotMusic], blocked: false, allowed: true };
     const cs = chanStats(channelKey);
     if (cs.ai >= 2) { score += 3; reasons.push(L.rChanMany(cs.ai)); }
     else if (cs.ai === 1) { score += 1; reasons.push(L.rChanOne); }

@@ -21,6 +21,7 @@ Many "playlist" videos are made with AI music tools, but that's often only menti
 - **Video lists (home, search, sidebar):** adds a red **Possible AI** badge (**AI 의심** in a Korean browser). The video description is fetched in the background, so a title with no hint can still be caught.
 - **Watch page:** shows a warning banner that quotes the exact sentences from the description and comments that mention AI.
 - **Channel memory:** every description it reads is recorded as "mentions AI / doesn't". If several videos of one channel mention AI, the whole channel gets flagged.
+- **Music only:** videos with no sign of being music (e.g. "AI era, AI developers" talks, AI news, tutorials) are ignored, even though the word "AI" appears.
 - **Respects "No AI" claims:** phrases like `No AI`, `100% human`, `AI banned here`, `Sick of AI`, `AI 사용 안 함`, `AI 금지` are treated as a human-made declaration, not as AI use. A weak claim such as "I composed it myself" does not count if the same text also says AI was used.
 - **Wide coverage of wording:** names of AI music/image/video tools (Suno, Udio, Mureka, Riffusion, Soundraw, AIVA, Midjourney, ChatGPT, …) and phrases like *created by AI*, *helped by AI*, *AI-assisted*, *AI 사용*, *AI 활용*, *AI로 만든* in English and Korean.
 - **YouTube's own label:** picks up the "altered or synthetic content" disclosure when the uploader ticked it.
@@ -98,6 +99,7 @@ AI 음악 도구로 만든 "플레이리스트" 영상이 많은데, 그 사실�
 - **영상 목록(홈, 검색, 추천):** 빨간 **AI 의심** 배지를 붙입니다(한국어가 아닌 브라우저에서는 **Possible AI**). 영상 설명란을 백그라운드로 가져오기 때문에, 제목에 단서가 없어도 잡을 수 있습니다.
 - **시청 화면:** 설명란과 댓글에서 AI를 언급한 **문장을 그대로 인용**해 경고 배너로 보여 줍니다.
 - **채널 기록:** 읽은 설명란마다 "AI 언급 있음/없음"을 기록합니다. 한 채널의 여러 영상에서 AI 언급이 나오면 그 채널 전체를 의심합니다.
+- **음악 영상만 대상:** 음악과 관련 없는 영상("AI 시대, AI 개발자" 강연, AI 뉴스, 강의 등)은 "AI"라는 단어가 있어도 판정하지 않습니다.
 - **"No AI" 선언 존중:** `No AI`, `100% human`, `AI 금지`, `Sick of AI`, `AI 사용 안 함` 같은 표현은 AI 사용이 아니라 사람이 만들었다는 선언으로 보고 제외합니다. "직접 작곡했다" 같은 약한 표현은, 같은 글에 AI를 썼다는 내용이 함께 있으면 인정하지 않습니다.
 - **폭넓은 표현 감지:** Suno, Udio, Mureka, Riffusion, Soundraw, AIVA, Midjourney, ChatGPT 등 AI 도구 이름과 *created by AI*, *helped by AI*, *AI 사용*, *AI 활용*, *AI로 만든* 같은 영어·한국어 표현을 찾습니다.
 - **유튜브 자체 표시:** 업로더가 "변경되었거나 합성된 콘텐츠"를 체크한 경우도 반영합니다.
