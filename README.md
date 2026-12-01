@@ -25,6 +25,7 @@ Many "playlist" videos are made with AI music tools, but that's often only menti
 - **Respects "No AI" claims:** phrases like `No AI`, `100% human`, `AI banned here`, `Sick of AI`, `AI 사용 안 함`, `AI 금지` are treated as a human-made declaration, not as AI use. A weak claim such as "I composed it myself" does not count if the same text also says AI was used.
 - **Wide coverage of wording:** names of AI music/image/video tools (Suno, Udio, Mureka, Riffusion, Soundraw, AIVA, Midjourney, ChatGPT, …) and phrases like *created by AI*, *helped by AI*, *AI-assisted*, *AI 사용*, *AI 활용*, *AI로 만든* in English and Korean.
 - **YouTube's own label:** picks up YouTube's "Made with AI" / "altered or synthetic content" disclosure when the uploader ticked it. This is the most reliable signal.
+- **Public AI-artist list:** videos from channels (or artists linked via Spotify / Apple Music in the description) found in the community-curated [Soul Over AI](https://souloverai.com) database are flagged, even with no mention of AI anywhere. Your own "Not AI" choice always wins over the list. See [Data](#data).
 - **Weak hints:** e.g. a description that mentions "a paid commercial licence" for the music (common wording for AI music tool subscribers).
 - **Ignores YouTube's own AI summary:** the "AI-generated video summary" box is not counted as the uploader using AI.
 - **You have the last word:** hover a video and click **Mark as AI channel** / **Not AI**. Choices are remembered.
@@ -66,6 +67,10 @@ Scoring is rule-based: regular expressions for AI mentions (strong) and negation
 - Keyword rules can misfire, for example on a comment like "is this AI?". The quoted sentence is shown so you can judge, and the **Not AI** button fixes the channel.
 - YouTube changes its page structure from time to time, which can break the selectors in `content.js`.
 
+## Data
+
+`ai-artists.js` bundles about 1,400 artists from the [Soul Over AI](https://souloverai.com) index, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and modified (reduced to names and platform IDs). The list is crowd-sourced and probabilistic, so entries can be wrong. If a video is flagged because of it, use **Not AI**. The upstream project is deprecated, so the data may be out of date. Details and how to regenerate it: [DATA-ATTRIBUTION.md](DATA-ATTRIBUTION.md).
+
 ## Contributing
 
 Found a video it got wrong? Open an issue with the link and what you expected. Wrong results are the most useful thing to report, since most rules were added from real cases.
@@ -105,6 +110,7 @@ AI 음악 도구로 만든 "플레이리스트" 영상이 많은데, 그 사실�
 - **"No AI" 선언 존중:** `No AI`, `100% human`, `AI 금지`, `Sick of AI`, `AI 사용 안 함` 같은 표현은 AI 사용이 아니라 사람이 만들었다는 선언으로 보고 제외합니다. "직접 작곡했다" 같은 약한 표현은, 같은 글에 AI를 썼다는 내용이 함께 있으면 인정하지 않습니다.
 - **폭넓은 표현 감지:** Suno, Udio, Mureka, Riffusion, Soundraw, AIVA, Midjourney, ChatGPT 등 AI 도구 이름과 *created by AI*, *helped by AI*, *AI 사용*, *AI 활용*, *AI로 만든* 같은 영어·한국어 표현을 찾습니다.
 - **유튜브 자체 라벨:** 업로더가 체크해서 유튜브가 붙이는 "AI로 제작" / "변경되었거나 합성된 콘텐츠" 표시를 읽습니다. 가장 믿을 만한 신호입니다.
+- **공개 AI 아티스트 목록:** 커뮤니티가 모은 [Soul Over AI](https://souloverai.com) 목록에 있는 채널(또는 설명란의 Spotify/Apple Music 링크로 확인되는 아티스트)의 영상은 AI라는 말이 어디에도 없어도 표시합니다. 사용자가 직접 누른 "AI 아님"은 항상 목록보다 우선합니다. [데이터](#데이터) 참고.
 - **약한 단서:** 음악에 "유료 상업 라이선스"가 있다는 설명처럼, AI 음악 도구 구독자가 흔히 쓰는 표현도 반영합니다.
 - **유튜브의 "AI 생성 동영상 요약" 제외:** 유튜브가 붙이는 AI 요약 상자는 업로더의 AI 사용으로 세지 않습니다.
 - **최종 판단은 사용자:** 영상에 마우스를 올리고 **AI 채널로 표시** / **AI 아님** 버튼을 누르면 기억해 둡니다.
@@ -145,6 +151,10 @@ AI 음악 도구로 만든 "플레이리스트" 영상이 많은데, 그 사실�
 - 댓글은 영상 목록이 아니라 시청 화면에서만 읽습니다.
 - "이거 AI예요?" 같은 댓글에 오탐이 날 수 있습니다. 판단할 수 있도록 걸린 문장을 보여 주며, **AI 아님** 버튼으로 채널을 바로잡을 수 있습니다.
 - 유튜브가 페이지 구조를 바꾸면 `content.js`의 선택자가 깨질 수 있습니다.
+
+## 데이터
+
+`ai-artists.js`에는 [Soul Over AI](https://souloverai.com) 목록의 아티스트 약 1,400명이 들어 있습니다. 라이선스는 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)이며, 이름과 플랫폼 ID만 남기도록 가공했습니다. 이 목록은 커뮤니티가 모은 확률적 평가라 틀린 항목이 있을 수 있어요. 목록 때문에 표시된 영상은 **AI 아님** 버튼으로 바로잡을 수 있습니다. 원본 프로젝트는 개발이 중단된 상태라 최신 정보가 아닐 수 있습니다. 자세한 내용과 데이터 갱신 방법은 [DATA-ATTRIBUTION.md](DATA-ATTRIBUTION.md)를 보세요.
 
 ## 기여
 

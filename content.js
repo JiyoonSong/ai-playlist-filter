@@ -14,6 +14,7 @@
         rChanNameStrong: '채널명에 AI 제작 표기', rChanNameWeak: '채널명에 "AI" 단어',
         rDescStrong: '설명란에 AI 제작 표기', rSynth: '유튜브 "합성 콘텐츠" 표시',
         rLicense: '유료 상업 라이선스 언급 (AI 음악 도구에서 흔함)', rNotMusic: '음악 영상이 아님',
+        rList: (n) => `공개 AI 아티스트 목록에 있음: ${n}`,
         rComments: (n) => `댓글 ${n}건에서 AI 언급`, rDescMention: '설명란에서 AI 언급',
         banner: '⚠ AI로 만든 영상으로 의심됩니다', evDesc: '설명', evComment: '댓글'
       }
@@ -25,6 +26,7 @@
         rChanNameStrong: 'Channel name says AI', rChanNameWeak: 'Channel name contains "AI"',
         rDescStrong: 'Description says AI-made', rSynth: 'YouTube "synthetic content" label',
         rLicense: 'Mentions a paid commercial music licence (common with AI music tools)', rNotMusic: 'Not a music video',
+        rList: (n) => `Listed in the public AI-artist database: ${n}`,
         rComments: (n) => `AI mentioned in ${n} comment${n > 1 ? 's' : ''}`, rDescMention: 'AI mentioned in description',
         banner: '⚠ This video looks AI-made', evDesc: 'Description', evComment: 'Comment'
       };
@@ -106,13 +108,33 @@
   // 유튜브가 업로더 신고를 바탕으로 붙이는 라벨 (한국어 "AI로 제작", 영어 "Made with AI" 등)
   const SYNTH_LABEL = /altered or synthetic|synthetic content|변경되었거나 합성된|합성 콘텐츠|AI로 생성|AI로 제작|Made with AI|AI[\s\-]*generated content/i;
 
-  function evaluate(title, channel, channelKey, description) {
+  // ---- 공개 AI 아티스트 목록 (Soul Over AI, CC BY 4.0 — ai-artists.js) ----------
+  const AIDB = { yt: new Map(), sp: new Map(), ap: new Map() };
+  for (const [name, yt, sp, ap] of ((self.AIPF_DATA || {}).rows || [])) {
+    if (yt) AIDB.yt.set(yt, name);
+    if (sp) AIDB.sp.set(sp, name);
+    if (ap) AIDB.ap.set(ap, name);
+  }
+  // 유튜브 채널 ID, 또는 설명란의 Spotify/Apple Music 아티스트 링크로 목록과 대조
+  function listMatch(channelId, text) {
+    if (channelId && AIDB.yt.has(channelId)) return AIDB.yt.get(channelId);
+    for (const m of (text || '').matchAll(/open\.spotify\.com\/(?:intl-[a-z]+\/)?artist\/([A-Za-z0-9]{22})/g)) if (AIDB.sp.has(m[1])) return AIDB.sp.get(m[1]);
+    for (const m of (text || '').matchAll(/music\.apple\.com\/[a-z]{2}\/artist\/(?:[^\/\s]+\/)?(\d+)/g)) if (AIDB.ap.has(m[1])) return AIDB.ap.get(m[1]);
+    return null;
+  }
+
+  function evaluate(title, channel, channelKey, description, vid) {
     const reasons = [];
     let score = 0;
     if (settings.allowed.includes(channelKey)) return { score: 0, reasons, blocked: false, allowed: true };
     if (settings.blocked.includes(channelKey)) {
       return { score: 99, reasons: [L.rBlocked], blocked: true };
     }
+    // 공개 목록에 있는 아티스트는 "No AI" 문구보다 우선한다 (사용자의 "AI 아님" 표시는 위에서 이미 우선 적용됨)
+    const idFromKey = ((channelKey || '').match(/^\/channel\/(UC[\w-]{22})$/) || [])[1];
+    const known = vid && chanCache.get(vid);
+    const hit = listMatch((known && known.id) || idFromKey, (vid && descCache.get(vid)) || description);
+    if (hit) return { score: 5, reasons: [L.rList(hit)], blocked: false, listed: true };
     if (NEG_ALL.test(title) || NEG_ALL.test(channel) || (description && NEG_ALL.test(description))) {
       return { score: 0, reasons: [L.rHuman], blocked: false, allowed: true };
     }
@@ -205,7 +227,7 @@
       const descs = {};
       for (const [v, d] of entries) {
         const c = chanCache.get(v) || {};
-        descs[v] = [d.slice(0, 2000), c.key || '', c.name || ''];
+        descs[v] = [d.slice(0, 2000), c.key || '', c.name || '', c.id || ''];
       }
       save({ descs });
     }, 2500);
@@ -233,7 +255,8 @@
           const om = html.match(/"ownerProfileUrl":"https?:\/\/www\.youtube\.com\/(@[^"]+)"/);
           const am = html.match(/"author":"([^"]*)"/);
           const rkey = ckey || (om ? '/' + decodeURIComponent(om[1]) : '');
-          chanCache.set(vid, { key: rkey, name: am ? am[1] : '' });
+          const im = html.match(/"externalChannelId":"(UC[\w-]{22})"/);
+          chanCache.set(vid, { key: rkey, name: am ? am[1] : '', id: im ? im[1] : '' });
           descCache.set(vid, d);
           recordVerdict(vid, rkey, d);
           persistDescs();
@@ -265,7 +288,7 @@
     const key = read.key || ci.key || '';
     const channel = read.channel || ci.name || '';
     const desc = (vid && descCache.get(vid)) || '';
-    const r = evaluate(title, channel, key, desc);
+    const r = evaluate(title, channel, key, desc, vid);
     const flagged = isFlagged(r);
 
     if (flagged) {
@@ -301,8 +324,10 @@
     const channel = meta.querySelector('ytd-channel-name a')?.textContent?.trim() || '';
     const key = link ? decodeURIComponent(new URL(link.href).pathname.split('/').slice(0, 2).join('/')) : channel;
     const desc = scrub(meta.querySelector('#description-inner, ytd-text-inline-expander')?.textContent || '');
-    recordVerdict(new URLSearchParams(location.search).get('v'), key, desc);
-    const r = evaluate(title, channel, key, desc);
+    const wvid = new URLSearchParams(location.search).get('v');
+    recordVerdict(wvid, key, desc);
+    if (wvid) queueFetch(wvid, key); // 채널 ID와 설명란 전체 링크를 얻기 위해 (영상당 1회, 캐시됨)
+    const r = evaluate(title, channel, key, desc, wvid);
     const descSn = snippets(desc, 3);
     // 댓글(고정 댓글 포함) 훑기 — 댓글은 스크롤하면 계속 로드되므로 매번 다시 본다
     const comSn = [];
@@ -355,7 +380,7 @@
   async function init() {
     const stored = await chrome.storage.local.get([...Object.keys(DEFAULTS), 'verdicts', 'descs']);
     Object.assign(verdicts, stored.verdicts || {});
-    for (const [v, [d, k, n]] of Object.entries(stored.descs || {})) { descCache.set(v, d); chanCache.set(v, { key: k, name: n }); recordVerdict(v, k, d); } // 규칙이 바뀌었을 수 있으니 판정 기록을 다시 계산
+    for (const [v, [d, k, n, id]] of Object.entries(stored.descs || {})) { descCache.set(v, d); chanCache.set(v, { key: k, name: n, id: id || '' }); recordVerdict(v, k, d); } // 규칙이 바뀌었을 수 있으니 판정 기록을 다시 계산
     delete stored.verdicts; delete stored.descs;
     settings = { ...DEFAULTS, ...stored };
     scan();
