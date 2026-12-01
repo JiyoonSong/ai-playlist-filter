@@ -13,6 +13,7 @@
         rTitleStrong: '제목에 AI 제작 표기', rTitleWeak: '제목에 "AI" 단어',
         rChanNameStrong: '채널명에 AI 제작 표기', rChanNameWeak: '채널명에 "AI" 단어',
         rDescStrong: '설명란에 AI 제작 표기', rSynth: '유튜브 "합성 콘텐츠" 표시',
+        rLicense: '유료 상업 라이선스 언급 (AI 음악 도구에서 흔함)',
         rComments: (n) => `댓글 ${n}건에서 AI 언급`, rDescMention: '설명란에서 AI 언급',
         banner: '⚠ AI로 만든 영상으로 의심됩니다', evDesc: '설명', evComment: '댓글'
       }
@@ -23,6 +24,7 @@
         rTitleStrong: 'Title says AI-made', rTitleWeak: 'Title contains "AI"',
         rChanNameStrong: 'Channel name says AI', rChanNameWeak: 'Channel name contains "AI"',
         rDescStrong: 'Description says AI-made', rSynth: 'YouTube "synthetic content" label',
+        rLicense: 'Mentions a paid commercial music licence (common with AI music tools)',
         rComments: (n) => `AI mentioned in ${n} comment${n > 1 ? 's' : ''}`, rDescMention: 'AI mentioned in description',
         banner: '⚠ This video looks AI-made', evDesc: 'Description', evComment: 'Comment'
       };
@@ -89,7 +91,12 @@
     return out;
   }
   const WEAK = /(^|[^a-z0-9])ai([^a-z0-9]|$)/i;
-  const SYNTH_LABEL = /altered or synthetic content|synthetic content|변경되었거나 합성된 콘텐츠|합성 콘텐츠|AI로 생성/i;
+  // 유튜브 자체가 붙이는 "AI 요약" 문구 — 업로더의 AI 사용과 무관하므로 검사 전에 제거
+  const YT_AI = /AI\s*생성\s*동영상\s*요약|AI는\s*실수를\s*할\s*수\s*있으니[^\n]*|AI[\s\-]*generated\s+video\s+summary|AI\s+can\s+make\s+mistakes[^\n]*|Ask\s+Gemini|Gemini\s*에게\s*물어보기/gi;
+  const scrub = (t) => (t || '').replace(YT_AI, ' ');
+  // 직접 "AI"라고 쓰지 않아도 AI 음악 도구(Suno/Udio 유료 플랜)에서 흔한 표현
+  const IMPLICIT = /paid\s+(commercial\s+)?licen[cs]e|(music|songs?|tracks?)[^.\n]{0,40}commercial\s+licen[cs]e|commercial\s+licen[cs]e[^.\n]{0,40}(music|songs?|tracks?)|유료\s*(구독|플랜|라이선스|라이센스)/i;
+  const SYNTH_LABEL =/altered or synthetic content|synthetic content|변경되었거나 합성된 콘텐츠|합성 콘텐츠|AI로 생성/i;
 
   function evaluate(title, channel, channelKey, description) {
     const reasons = [];
@@ -111,6 +118,7 @@
     if (description) {
       if (STRONG.test(description)) { score += 3; reasons.push(L.rDescStrong); }
       if (SYNTH_LABEL.test(description)) { score += 3; reasons.push(L.rSynth); }
+      if (IMPLICIT.test(description)) { score += 2; reasons.push(L.rLicense); }
     }
     return { score, reasons, blocked: false };
   }
@@ -249,7 +257,7 @@
     const link = meta.querySelector('ytd-video-owner-renderer a[href^="/@"], ytd-video-owner-renderer a[href^="/channel/"]');
     const channel = meta.querySelector('ytd-channel-name a')?.textContent?.trim() || '';
     const key = link ? decodeURIComponent(new URL(link.href).pathname.split('/').slice(0, 2).join('/')) : channel;
-    const desc = meta.querySelector('#description-inner, ytd-text-inline-expander')?.textContent || '';
+    const desc = scrub(meta.querySelector('#description-inner, ytd-text-inline-expander')?.textContent || '');
     recordVerdict(new URLSearchParams(location.search).get('v'), key, desc);
     const r = evaluate(title, channel, key, desc);
     const descSn = snippets(desc, 3);
@@ -257,7 +265,7 @@
     const comSn = [];
     document.querySelectorAll('ytd-comment-thread-renderer #content-text, ytd-comment-view-model #content-text').forEach(el => {
       if (comSn.length >= 5) return;
-      const s = snippets(el.textContent, 1)[0];
+      const s = snippets(scrub(el.textContent), 1)[0];
       if (s) comSn.push(s);
     });
     if (comSn.length && !r.allowed) { r.score += 2; r.reasons.push(L.rComments(comSn.length)); }
