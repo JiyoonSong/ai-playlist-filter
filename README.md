@@ -26,6 +26,7 @@ Many "playlist" videos are made with AI music tools, but that's often only menti
 - **YouTube's own label:** picks up the "altered or synthetic content" disclosure when the uploader ticked it.
 - **You have the last word:** hover a video and click **Mark as AI channel** / **Not AI**. Choices are remembered.
 - **Settings (toolbar icon):** badge only / dim / hide completely, sensitivity, and your blocked-channel list.
+- **Language:** the interface (badge, banner, buttons, settings) is in Korean if your browser is set to Korean, otherwise in English.
 
 ## Install (developer mode)
 
@@ -102,6 +103,7 @@ AI 음악 도구로 만든 "플레이리스트" 영상이 많은데, 그 사실�
 - **유튜브 자체 표시:** 업로더가 "변경되었거나 합성된 콘텐츠"를 체크한 경우도 반영합니다.
 - **최종 판단은 사용자:** 영상에 마우스를 올리고 **AI 채널로 표시** / **AI 아님** 버튼을 누르면 기억해 둡니다.
 - **설정(툴바 아이콘):** 배지만 표시 / 흐리게 / 완전히 숨김, 민감도, 차단한 채널 목록.
+- **언어:** 브라우저 언어가 한국어면 한국어로, 그 외에는 영어로 배지·배너·버튼·설정이 표시됩니다.
 
 ## 설치 (개발자 모드)
 

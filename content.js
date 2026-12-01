@@ -6,8 +6,26 @@
   // 화면 문구: 브라우저 언어가 한국어면 한국어, 아니면 영어
   const KO = /^ko/i.test(navigator.language || document.documentElement.lang || '');
   const L = KO
-    ? { suspect: 'AI 의심', blocked: 'AI 차단 채널', notAi: 'AI 아님', markAi: 'AI 채널로 표시' }
-    : { suspect: 'Possible AI', blocked: 'Blocked AI channel', notAi: 'Not AI', markAi: 'Mark as AI channel' };
+    ? {
+        suspect: 'AI 의심', blocked: 'AI 차단 채널', notAi: 'AI 아님', markAi: 'AI 채널로 표시',
+        rBlocked: '내가 차단 목록에 넣은 채널', rHuman: 'AI 미사용 표기 있음',
+        rChanMany: (n) => `이 채널의 영상 ${n}개에서 AI 사용 표기`, rChanOne: '이 채널의 다른 영상에서 AI 사용 표기',
+        rTitleStrong: '제목에 AI 제작 표기', rTitleWeak: '제목에 "AI" 단어',
+        rChanNameStrong: '채널명에 AI 제작 표기', rChanNameWeak: '채널명에 "AI" 단어',
+        rDescStrong: '설명란에 AI 제작 표기', rSynth: '유튜브 "합성 콘텐츠" 표시',
+        rComments: (n) => `댓글 ${n}건에서 AI 언급`, rDescMention: '설명란에서 AI 언급',
+        banner: '⚠ AI로 만든 영상으로 의심됩니다', evDesc: '설명', evComment: '댓글'
+      }
+    : {
+        suspect: 'Possible AI', blocked: 'Blocked AI channel', notAi: 'Not AI', markAi: 'Mark as AI channel',
+        rBlocked: 'Channel on your block list', rHuman: 'Declares no AI use',
+        rChanMany: (n) => `AI use noted in ${n} videos of this channel`, rChanOne: 'AI use noted in another video of this channel',
+        rTitleStrong: 'Title says AI-made', rTitleWeak: 'Title contains "AI"',
+        rChanNameStrong: 'Channel name says AI', rChanNameWeak: 'Channel name contains "AI"',
+        rDescStrong: 'Description says AI-made', rSynth: 'YouTube "synthetic content" label',
+        rComments: (n) => `AI mentioned in ${n} comment${n > 1 ? 's' : ''}`, rDescMention: 'AI mentioned in description',
+        banner: '⚠ This video looks AI-made', evDesc: 'Description', evComment: 'Comment'
+      };
 
   // ---- 감지 규칙 -------------------------------------------------------
   const STRONG = new RegExp([
@@ -78,21 +96,21 @@
     let score = 0;
     if (settings.allowed.includes(channelKey)) return { score: 0, reasons, blocked: false, allowed: true };
     if (settings.blocked.includes(channelKey)) {
-      return { score: 99, reasons: ['내가 차단 목록에 넣은 채널'], blocked: true };
+      return { score: 99, reasons: [L.rBlocked], blocked: true };
     }
     if (NEG_ALL.test(title) || NEG_ALL.test(channel) || (description && NEG_ALL.test(description))) {
-      return { score: 0, reasons: ['AI 미사용 표기 있음'], blocked: false, allowed: true };
+      return { score: 0, reasons: [L.rHuman], blocked: false, allowed: true };
     }
     const cs = chanStats(channelKey);
-    if (cs.ai >= 2) { score += 3; reasons.push(`이 채널의 영상 ${cs.ai}개에서 AI 사용 표기`); }
-    else if (cs.ai === 1) { score += 1; reasons.push('이 채널의 다른 영상에서 AI 사용 표기'); }
-    if (STRONG.test(title)) { score += 3; reasons.push('제목에 AI 제작 표기'); }
-    else if (WEAK.test(title)) { score += 1; reasons.push('제목에 "AI" 단어'); }
-    if (STRONG.test(channel)) { score += 3; reasons.push('채널명에 AI 제작 표기'); }
-    else if (WEAK.test(channel)) { score += 1; reasons.push('채널명에 "AI" 단어'); }
+    if (cs.ai >= 2) { score += 3; reasons.push(L.rChanMany(cs.ai)); }
+    else if (cs.ai === 1) { score += 1; reasons.push(L.rChanOne); }
+    if (STRONG.test(title)) { score += 3; reasons.push(L.rTitleStrong); }
+    else if (WEAK.test(title)) { score += 1; reasons.push(L.rTitleWeak); }
+    if (STRONG.test(channel)) { score += 3; reasons.push(L.rChanNameStrong); }
+    else if (WEAK.test(channel)) { score += 1; reasons.push(L.rChanNameWeak); }
     if (description) {
-      if (STRONG.test(description)) { score += 3; reasons.push('설명란에 AI 제작 표기'); }
-      if (SYNTH_LABEL.test(description)) { score += 3; reasons.push('유튜브 "합성 콘텐츠" 표시'); }
+      if (STRONG.test(description)) { score += 3; reasons.push(L.rDescStrong); }
+      if (SYNTH_LABEL.test(description)) { score += 3; reasons.push(L.rSynth); }
     }
     return { score, reasons, blocked: false };
   }
@@ -242,8 +260,8 @@
       const s = snippets(el.textContent, 1)[0];
       if (s) comSn.push(s);
     });
-    if (comSn.length && !r.allowed) { r.score += 2; r.reasons.push(`댓글 ${comSn.length}건에서 AI 언급`); }
-    if (descSn.length) r.reasons.push('설명란에서 AI 언급');
+    if (comSn.length && !r.allowed) { r.score += 2; r.reasons.push(L.rComments(comSn.length)); }
+    if (descSn.length) r.reasons.push(L.rDescMention);
     const flagged = isFlagged(r);
     const sig = `${key}|${title}|${flagged}|${r.reasons.join(',')}|${comSn.join('~')}`;
     if (old && old.dataset.sig === sig) return;
@@ -253,8 +271,8 @@
     const banner = document.createElement('div');
     banner.id = 'aid-banner';
     banner.dataset.sig = sig;
-    banner.textContent = `⚠ AI로 만든 영상으로 의심됩니다 — ${r.reasons.join(' · ')}`;
-    const ev = [...descSn.map(s => `설명: "${s}"`), ...comSn.map(s => `댓글: "${s}"`)];
+    banner.textContent = `${L.banner} — ${r.reasons.join(' · ')}`;
+    const ev = [...descSn.map(s => `${L.evDesc}: "${s}"`), ...comSn.map(s => `${L.evComment}: "${s}"`)];
     if (ev.length) {
       const ul = document.createElement('ul');
       ul.style.cssText = 'margin:6px 0 0 18px;padding:0;font-weight:400;font-size:12px';
